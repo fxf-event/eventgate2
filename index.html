@@ -1,0 +1,3326 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EventGate — Event Registration &amp; QR Check-in</title>
+    <meta
+      name="description"
+      content="Event registration with instant QR pass generation, real-time Firestore synchronization, and staff QR check-in scanner."
+    />
+    <meta property="og:title" content="EventGate" />
+    <meta
+      property="og:description"
+      content="Event registration with instant QR pass generation, real-time Firestore synchronization, and staff QR check-in scanner."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      /* ======================================================================
+         EventGate — Black, Dark Grey, Grey & White Minimal Theme
+         ====================================================================== */
+      :root {
+        --bg-canvas: #0a0a0b;
+        --bg-surface: #141416;
+        --bg-elevated: #1c1c20;
+        --bg-hover: #24242a;
+        --border-hairline: #27272d;
+        --border-strong: #3a3a44;
+
+        --text-primary: #f8f8fa;
+        --text-secondary: #a1a1aa;
+        --text-muted: #71717a;
+
+        --accent-gray: #52525b;
+        --accent-gray-hover: #3f3f46;
+        --accent-gray-bright: #d4d4d8;
+        --accent-gray-soft: rgba(161, 161, 170, 0.14);
+
+        --status-green: #22c55e;
+        --status-green-soft: rgba(34, 197, 94, 0.12);
+        --status-amber: #f59e0b;
+        --status-amber-soft: rgba(245, 158, 11, 0.12);
+        --status-gray: #d4d4d8;
+        --status-gray-soft: rgba(161, 161, 170, 0.14);
+
+        --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+        --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+        --radius-sm: 6px;
+        --radius-md: 10px;
+        --radius-lg: 14px;
+        --container-max: 1200px;
+        --transition: 150ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: var(--font-body);
+        font-size: 15px;
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        font-family: var(--font-display);
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: -0.015em;
+        text-wrap: balance;
+      }
+
+      p {
+        margin: 0;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      /* Shell & Header */
+      .app-shell {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 2rem;
+        padding: 0.85rem 1.5rem;
+        background-color: rgba(10, 10, 11, 0.94);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .brand {
+        font-family: var(--font-display);
+        font-size: 1.2rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .topbar-nav {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+      }
+
+      .nav-link {
+        background: transparent;
+        border: none;
+        border-bottom: 2px solid transparent;
+        padding: 0.45rem 0.15rem;
+        font-size: 0.92rem;
+        font-weight: 500;
+        color: var(--text-secondary);
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: color var(--transition), border-color var(--transition);
+      }
+
+      .nav-link:hover {
+        color: var(--text-primary);
+      }
+
+      .nav-link.is-active {
+        color: var(--text-primary);
+        border-bottom-color: var(--accent-gray-bright);
+      }
+
+      .topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-shrink: 0;
+      }
+
+      .auth-summary {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+      }
+
+      .auth-email {
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        color: var(--text-secondary);
+        max-width: 210px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* Banner & Main */
+      .global-banner {
+        max-width: var(--container-max);
+        width: calc(100% - 3rem);
+        margin: 1rem auto 0;
+        padding: 0.75rem 1rem;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-md);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        font-size: 0.9rem;
+      }
+
+      .global-banner.is-error {
+        border-color: var(--text-muted);
+        background-color: var(--accent-gray-soft);
+      }
+
+      .global-banner.is-success {
+        border-color: var(--status-green);
+        background-color: var(--status-green-soft);
+      }
+
+      .app-main {
+        flex: 1;
+        width: 100%;
+        max-width: var(--container-max);
+        margin: 0 auto;
+        padding: 2rem 1.5rem 3.5rem;
+      }
+
+      .view-section {
+        display: none;
+      }
+
+      .view-section.is-active {
+        display: block;
+      }
+
+      .kicker {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--accent-gray-bright);
+        margin-bottom: 0.45rem;
+      }
+
+      .hero-title {
+        font-size: clamp(1.85rem, 3.2vw, 2.5rem);
+        margin-bottom: 0.85rem;
+      }
+
+      .lead-copy {
+        color: var(--text-secondary);
+        max-width: 54ch;
+        margin-bottom: 1.5rem;
+      }
+
+      .surface-panel {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-lg);
+        padding: 1.5rem;
+      }
+
+      /* Buttons & Forms */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        min-height: 42px;
+        padding: 0.55rem 1.15rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid transparent;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color var(--transition), border-color var(--transition), color var(--transition);
+      }
+
+      .btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .btn:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      .nav-link:focus-visible {
+        outline: 2px solid var(--accent-gray-bright);
+        outline-offset: 2px;
+      }
+
+      .btn-primary {
+        background-color: var(--accent-gray);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background-color: var(--accent-gray-hover);
+      }
+
+      .btn-secondary {
+        background-color: var(--bg-elevated);
+        border-color: var(--border-strong);
+        color: var(--text-primary);
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        background-color: var(--bg-hover);
+      }
+
+      .btn-ghost {
+        background-color: transparent;
+        border-color: var(--border-hairline);
+        color: var(--text-secondary);
+      }
+
+      .btn-ghost:hover:not(:disabled) {
+        color: var(--text-primary);
+        border-color: var(--border-strong);
+      }
+
+      .btn-danger-outline {
+        background-color: transparent;
+        border-color: var(--border-strong);
+        color: var(--accent-gray-bright);
+      }
+
+      .btn-danger-outline:hover:not(:disabled) {
+        background-color: var(--status-gray-soft);
+      }
+
+      .btn-sm {
+        min-height: 36px;
+        padding: 0.4rem 0.85rem;
+        font-size: 0.84rem;
+      }
+
+      .btn-xs {
+        min-height: 30px;
+        padding: 0.25rem 0.65rem;
+        font-size: 0.78rem;
+      }
+
+      .btn-full {
+        width: 100%;
+      }
+
+      .form-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .field-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+
+      .field-group label {
+        font-size: 0.86rem;
+        font-weight: 500;
+        color: var(--text-secondary);
+      }
+
+      .req {
+        color: var(--accent-gray-bright);
+      }
+
+      input[type='text'],
+      input[type='tel'],
+      input[type='email'],
+      input[type='search'],
+      select {
+        width: 100%;
+        min-height: 44px;
+        padding: 0.55rem 0.85rem;
+        background-color: var(--bg-canvas);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        color: var(--text-primary);
+        transition: border-color var(--transition);
+      }
+
+      input::placeholder {
+        color: var(--text-muted);
+      }
+
+      .field-hint {
+        font-size: 0.76rem;
+        color: var(--text-muted);
+      }
+
+      .field-error {
+        min-height: 1rem;
+        font-size: 0.78rem;
+        color: var(--accent-gray-bright);
+      }
+
+      .inline-alert {
+        padding: 0.75rem 0.9rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-strong);
+        background-color: var(--bg-elevated);
+        font-size: 0.86rem;
+      }
+
+      .inline-alert-error {
+        border-color: var(--text-muted);
+        background-color: var(--accent-gray-soft);
+        color: #e4e4e7;
+      }
+
+      .inline-alert-success {
+        border-color: var(--status-green);
+        background-color: var(--status-green-soft);
+        color: #bbf7d0;
+      }
+
+      /* View 1: Registration + Instant QR Pass */
+      .register-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+        gap: 2.5rem;
+        align-items: start;
+      }
+
+      .step-list {
+        list-style: none;
+        margin: 1.5rem 0 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        border-top: 1px solid var(--border-hairline);
+        padding-top: 1.25rem;
+      }
+
+      .step-list li {
+        display: grid;
+        grid-template-columns: 2.2rem minmax(0, 1fr);
+        gap: 0.75rem;
+        align-items: start;
+      }
+
+      .step-index {
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--accent-gray-bright);
+        padding-top: 0.15rem;
+      }
+
+      .step-list strong {
+        display: block;
+        font-size: 0.94rem;
+        margin-bottom: 0.15rem;
+      }
+
+      .step-list p {
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+      }
+
+      .panel-header {
+        margin-bottom: 1.25rem;
+        padding-bottom: 0.9rem;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .panel-header h2 {
+        font-size: 1.25rem;
+        margin-bottom: 0.2rem;
+      }
+
+      .panel-header p {
+        font-size: 0.86rem;
+        color: var(--text-secondary);
+      }
+
+      /* Instant White QR Pass Card (Screenshot-Ready) */
+      .pass-result-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .screenshot-note {
+        padding: 0.75rem 1rem;
+        background-color: var(--status-green-soft);
+        border: 1px solid rgba(34, 197, 94, 0.35);
+        border-radius: var(--radius-sm);
+        color: #dcfce7;
+        font-size: 0.9rem;
+        font-weight: 500;
+      }
+
+      .qr-pass-card {
+        background-color: #ffffff;
+        color: #0a0a0b;
+        border-radius: var(--radius-md);
+        overflow: hidden;
+        border: 1px solid #d4d4d8;
+      }
+
+      .pass-stripe {
+        height: 6px;
+        background-color: var(--accent-gray);
+      }
+
+      .pass-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid #e4e4e7;
+      }
+
+      .pass-brand {
+        font-family: var(--font-display);
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: #0a0a0b;
+      }
+
+      .pass-reg-id {
+        font-family: var(--font-mono);
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: #0a0a0b;
+      }
+
+      .pass-card-body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1.1rem;
+        padding: 1.35rem 1.25rem;
+      }
+
+      .pass-qr-frame {
+        padding: 0.65rem;
+        border: 1px solid #e4e4e7;
+        border-radius: var(--radius-sm);
+        background-color: #ffffff;
+      }
+
+      .pass-qr-frame canvas {
+        display: block;
+      }
+
+      .pass-info-grid {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.75rem;
+        padding-top: 0.9rem;
+        border-top: 1px solid #e4e4e7;
+      }
+
+      .pass-info-item span {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #71717a;
+      }
+
+      .pass-info-item strong {
+        display: block;
+        font-size: 0.9rem;
+        color: #0a0a0b;
+        word-break: break-word;
+      }
+
+      .pass-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+      }
+
+      /* View 2 & 3: Auth Gate & Workspaces */
+      .auth-gate {
+        max-width: 540px;
+        margin: 2rem auto;
+        padding: 2rem;
+      }
+
+      .auth-gate h1 {
+        font-size: 1.55rem;
+        margin-bottom: 0.6rem;
+      }
+
+      .workspace-header {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+        flex-wrap: wrap;
+      }
+
+      .workspace-header h1 {
+        font-size: clamp(1.45rem, 2.5vw, 1.85rem);
+      }
+
+      .scanner-controls-bar {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+      }
+
+      .device-input {
+        width: 210px !important;
+        min-height: 36px !important;
+        font-size: 0.84rem !important;
+      }
+
+      .scanner-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+        gap: 1.5rem;
+        align-items: start;
+      }
+
+      .scanner-primary {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .camera-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        margin-bottom: 1rem;
+      }
+
+      .camera-controls select {
+        flex: 1 1 190px;
+        min-height: 36px;
+        font-size: 0.84rem;
+      }
+
+      .qr-reader-shell {
+        position: relative;
+        width: 100%;
+        min-height: 270px;
+        background-color: var(--bg-canvas);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-md);
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      #qr-reader {
+        width: 100%;
+      }
+
+      .qr-reader-idle {
+        padding: 2rem;
+        text-align: center;
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+      }
+
+      .manual-token-form {
+        display: flex;
+        gap: 0.65rem;
+        margin-top: 1rem;
+      }
+
+      .manual-token-form input {
+        flex: 1;
+        min-height: 38px;
+        font-family: var(--font-mono);
+        font-size: 0.85rem;
+      }
+
+      /* Scan Result Display (Big Clear Attendee Info Card) */
+      .scan-result-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+      }
+
+      .scan-result-panel.is-success {
+        border-color: var(--status-green);
+        background-color: rgba(22, 163, 74, 0.08);
+      }
+
+      .scan-result-panel.is-warning {
+        border-color: var(--status-amber);
+        background-color: rgba(217, 119, 6, 0.08);
+      }
+
+      .scan-result-panel.is-error {
+        border-color: var(--text-muted);
+        background-color: var(--status-gray-soft);
+      }
+
+      .scan-result-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .scan-badge {
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 0.2rem 0.55rem;
+        border-radius: 4px;
+        border: 1px solid currentColor;
+      }
+
+      .scan-result-panel.is-success .scan-badge {
+        color: var(--status-green);
+      }
+
+      .scan-result-panel.is-warning .scan-badge {
+        color: var(--status-amber);
+      }
+
+      .scan-result-panel.is-error .scan-badge {
+        color: var(--status-gray);
+      }
+
+      .scan-details-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.85rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid var(--border-hairline);
+      }
+
+      .scan-detail-cell span {
+        display: block;
+        font-size: 0.76rem;
+        color: var(--text-muted);
+      }
+
+      .scan-detail-cell strong {
+        font-size: 0.98rem;
+        color: var(--text-primary);
+        word-break: break-word;
+      }
+
+      /* Live Check-In Feed */
+      .live-feed-panel {
+        padding: 0;
+        overflow: hidden;
+      }
+
+      .panel-header-tight {
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .panel-header-tight h2 {
+        font-size: 1.05rem;
+        margin-bottom: 0.15rem;
+      }
+
+      .panel-header-tight p {
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+      }
+
+      .live-feed-list {
+        max-height: 500px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .feed-item {
+        padding: 0.85rem 1.25rem;
+        border-bottom: 1px solid var(--border-hairline);
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+      }
+
+      .feed-item:last-child {
+        border-bottom: none;
+      }
+
+      .feed-item-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      .feed-item-meta {
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Attendees List View */
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.85rem;
+        margin-bottom: 1.25rem;
+      }
+
+      .kpi-card {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-md);
+        padding: 1rem 1.15rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+      }
+
+      .kpi-label {
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+      }
+
+      .kpi-value {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 1.75rem;
+        font-weight: 600;
+      }
+
+      .kpi-green {
+        color: var(--status-green);
+      }
+
+      .toolbar-panel {
+        padding: 1rem 1.25rem;
+        margin-bottom: 1.25rem;
+      }
+
+      .toolbar-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+
+      .search-wrap {
+        flex: 1 1 260px;
+      }
+
+      .segmented-filters {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.25rem;
+        background-color: var(--bg-canvas);
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-sm);
+      }
+
+      .seg-btn {
+        background: transparent;
+        border: none;
+        border-radius: 4px;
+        padding: 0.4rem 0.75rem;
+        font-size: 0.82rem;
+        font-weight: 500;
+        color: var(--text-secondary);
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .seg-btn.is-active {
+        background-color: var(--accent-gray);
+        color: #ffffff;
+      }
+
+      .table-panel {
+        padding: 0;
+        overflow: hidden;
+        margin-bottom: 1.5rem;
+      }
+
+      .table-meta-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.8rem 1.25rem;
+        border-bottom: 1px solid var(--border-hairline);
+        font-size: 0.82rem;
+        color: var(--text-muted);
+      }
+
+      .table-scroll {
+        overflow-x: auto;
+      }
+
+      .data-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.88rem;
+      }
+
+      .data-table th,
+      .data-table td {
+        padding: 0.85rem 1rem;
+        text-align: left;
+        border-bottom: 1px solid var(--border-hairline);
+        vertical-align: middle;
+      }
+
+      .data-table th {
+        font-size: 0.76rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        background-color: var(--bg-elevated);
+        white-space: nowrap;
+      }
+
+      .cell-mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.82rem;
+        white-space: nowrap;
+      }
+
+      .cell-secondary {
+        display: block;
+        font-size: 0.78rem;
+        color: var(--text-secondary);
+      }
+
+      .status-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.2rem 0.55rem;
+        border-radius: 4px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        white-space: nowrap;
+        border: 1px solid var(--border-strong);
+      }
+
+      .status-tag.is-checkedin {
+        color: var(--status-green);
+        background-color: var(--status-green-soft);
+        border-color: rgba(34, 197, 94, 0.35);
+      }
+
+      .status-tag.is-neutral {
+        color: var(--text-secondary);
+        background-color: var(--bg-elevated);
+      }
+
+      .row-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-wrap: nowrap;
+      }
+
+      .table-empty,
+      .muted-empty {
+        text-align: center;
+        padding: 2rem 1rem;
+        color: var(--text-muted);
+        font-size: 0.88rem;
+      }
+
+      /* Staff & Alternative Email Access Panel */
+      .staff-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 1.1rem;
+      }
+
+      .invite-form {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+        gap: 0.85rem;
+        align-items: end;
+      }
+
+      .staff-lists-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.25rem;
+      }
+
+      .mini-heading {
+        font-size: 0.86rem;
+        color: var(--text-secondary);
+        margin-bottom: 0.5rem;
+      }
+
+      .compact-list {
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-md);
+        background-color: var(--bg-canvas);
+      }
+
+      .compact-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.65rem 0.9rem;
+        border-bottom: 1px solid var(--border-hairline);
+        font-size: 0.85rem;
+      }
+
+      .compact-item:last-child {
+        border-bottom: none;
+      }
+
+      /* Modal & Footer */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        background-color: rgba(0, 0, 0, 0.78);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+      }
+
+      .modal-card {
+        width: 100%;
+        max-width: 400px;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+      }
+
+      .modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .modal-body {
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      .modal-qr-box {
+        background-color: #ffffff;
+        padding: 0.85rem;
+        border-radius: var(--radius-md);
+      }
+
+      .modal-meta {
+        width: 100%;
+        font-size: 0.86rem;
+        color: var(--text-secondary);
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+      }
+
+      .modal-footer {
+        padding: 0.9rem 1.25rem;
+        border-top: 1px solid var(--border-hairline);
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      .app-footer {
+        padding: 1rem 1.5rem;
+        border-top: 1px solid var(--border-hairline);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+      }
+
+      @media (max-width: 960px) {
+        .register-grid,
+        .scanner-grid,
+        .staff-lists-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 768px) {
+        .topbar {
+          flex-wrap: wrap;
+          gap: 0.75rem 1rem;
+          padding: 0.75rem 1rem;
+        }
+
+        .topbar-nav {
+          order: 3;
+          width: 100%;
+          border-top: 1px solid var(--border-hairline);
+          padding-top: 0.45rem;
+          gap: 1.25rem;
+        }
+
+        .app-main {
+          padding: 1.25rem 1rem 2.5rem;
+        }
+
+        .pass-info-grid,
+        .scan-details-grid,
+        .invite-form,
+        .kpi-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .btn {
+          min-height: 44px;
+        }
+
+        .app-footer {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app-shell" class="app-shell">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <a href="#register" class="brand" data-view="register">EventGate</a>
+
+        <nav class="topbar-nav" aria-label="Primary Navigation">
+          <button type="button" class="nav-link is-active" data-view="register">Register</button>
+          <button type="button" class="nav-link" data-view="scanner">Scanner</button>
+          <button type="button" class="nav-link" data-view="attendees">Attendees</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <div id="auth-user-summary" class="auth-summary hidden">
+            <span id="auth-user-email" class="auth-email"></span>
+            <button type="button" id="topbar-signout-btn" class="btn btn-ghost btn-sm">Sign Out</button>
+          </div>
+          <button type="button" id="topbar-signin-btn" class="btn btn-primary btn-sm">Staff Sign In</button>
+        </div>
+      </header>
+
+      <!-- Global Alert Banner -->
+      <div id="global-banner" class="global-banner hidden" role="status" aria-live="polite">
+        <span id="global-banner-text"></span>
+        <button type="button" id="global-banner-close" class="btn btn-ghost btn-xs">Close</button>
+      </div>
+
+      <main class="app-main">
+        <!-- ================================================================
+             VIEW 1: PUBLIC REGISTRATION + INSTANT QR PASS
+             ================================================================ -->
+        <section id="view-register" class="view-section is-active" aria-labelledby="register-heading">
+          <div class="register-grid">
+            <div>
+              <p class="kicker">Event Check-In Pass</p>
+              <h1 id="register-heading" class="hero-title">Register &amp; Get Your QR Code</h1>
+              <p class="lead-copy">
+                Enter your full name, phone number, and Telegram username. Your unique QR code appears immediately so you can screenshot it for event-day check-in.
+              </p>
+
+              <ol class="step-list">
+                <li>
+                  <span class="step-index">01</span>
+                  <div>
+                    <strong>Enter Your Details</strong>
+                    <p>Full name, phone number, and Telegram username.</p>
+                  </div>
+                </li>
+                <li>
+                  <span class="step-index">02</span>
+                  <div>
+                    <strong>Screenshot Your QR Code</strong>
+                    <p>Your unique QR code generates right away—save a screenshot on your phone.</p>
+                  </div>
+                </li>
+                <li>
+                  <span class="step-index">03</span>
+                  <div>
+                    <strong>Scan at the Entrance</strong>
+                    <p>Show your screenshot on event day. Staff scan it to verify your details and check you in.</p>
+                  </div>
+                </li>
+              </ol>
+            </div>
+
+            <div class="surface-panel">
+              <!-- Form -->
+              <div id="registration-form-wrapper">
+                <div class="panel-header">
+                  <h2>Attendee Registration</h2>
+                  <p>One registration per phone number and Telegram username.</p>
+                </div>
+
+                <form id="registration-form" class="form-stack" novalidate>
+                  <div class="field-group">
+                    <label for="reg-fullname">Full Name <span class="req">*</span></label>
+                    <input
+                      type="text"
+                      id="reg-fullname"
+                      name="fullName"
+                      autocomplete="name"
+                      placeholder="e.g. Jordan Mercer"
+                      minlength="2"
+                      maxlength="100"
+                      required
+                    />
+                    <span class="field-error" id="err-fullname"></span>
+                  </div>
+
+                  <div class="field-group">
+                    <label for="reg-phone">Phone Number <span class="req">*</span></label>
+                    <input
+                      type="tel"
+                      id="reg-phone"
+                      name="phone"
+                      autocomplete="tel"
+                      placeholder="+1 555 019 2834"
+                      minlength="7"
+                      maxlength="25"
+                      required
+                    />
+                    <span class="field-error" id="err-phone"></span>
+                  </div>
+
+                  <div class="field-group">
+                    <label for="reg-telegram">Telegram Username <span class="req">*</span></label>
+                    <input
+                      type="text"
+                      id="reg-telegram"
+                      name="telegram"
+                      autocomplete="off"
+                      placeholder="@username"
+                      minlength="2"
+                      maxlength="64"
+                      required
+                    />
+                    <span class="field-hint">Example: @jordan_mercer</span>
+                    <span class="field-error" id="err-telegram"></span>
+                  </div>
+
+                  <div id="reg-form-alert" class="inline-alert hidden" role="alert"></div>
+
+                  <button type="submit" id="register-submit-btn" class="btn btn-primary btn-full">
+                    Get My QR Code
+                  </button>
+                </form>
+              </div>
+
+              <!-- Instant QR Pass Result -->
+              <div id="registration-pass-result" class="pass-result-wrap hidden">
+                <div class="screenshot-note">
+                  Pass ready. Take a screenshot of this card and bring it on event day.
+                </div>
+
+                <article class="qr-pass-card" aria-label="Event QR Pass">
+                  <div class="pass-stripe"></div>
+                  <div class="pass-card-top">
+                    <span class="pass-brand">EventGate Pass</span>
+                    <code id="pass-reg-id" class="pass-reg-id"></code>
+                  </div>
+
+                  <div class="pass-card-body">
+                    <div class="pass-qr-frame">
+                      <canvas id="instant-qr-canvas" width="220" height="220" aria-label="Attendee QR Code"></canvas>
+                    </div>
+
+                    <div class="pass-info-grid">
+                      <div class="pass-info-item">
+                        <span>Full Name</span>
+                        <strong id="pass-name"></strong>
+                      </div>
+                      <div class="pass-info-item">
+                        <span>Phone Number</span>
+                        <strong id="pass-phone"></strong>
+                      </div>
+                      <div class="pass-info-item">
+                        <span>Telegram</span>
+                        <strong id="pass-telegram"></strong>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+
+                <div class="pass-actions">
+                  <button type="button" id="download-pass-btn" class="btn btn-primary">
+                    Save QR Image
+                  </button>
+                  <button type="button" id="register-another-btn" class="btn btn-secondary">
+                    Register Another Person
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             VIEW 2: EVENT-DAY QR SCANNER
+             ================================================================ -->
+        <section id="view-scanner" class="view-section" aria-labelledby="scanner-heading">
+          <div id="scanner-auth-gate" class="surface-panel auth-gate">
+            <p class="kicker">Staff Check-In Terminal</p>
+            <h1 id="scanner-heading">Sign In to Scan QR Passes</h1>
+            <p class="lead-copy">
+              Sign in with an authorized staff or admin Google account so scanned QR codes display attendee information and sync check-ins across devices.
+            </p>
+            <div id="scanner-unauthorized-info" class="inline-alert inline-alert-error hidden"></div>
+            <div id="scanner-auth-error" class="inline-alert inline-alert-error hidden" style="margin-top: 0.75rem;" role="alert"></div>
+            <div style="margin-top: 1.25rem; display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+              <button type="button" id="scanner-signin-btn" class="btn btn-primary">Sign In with Google</button>
+              <button type="button" id="scanner-refresh-btn" class="btn btn-secondary hidden">Refresh Access</button>
+              <button type="button" id="scanner-signout-btn" class="btn btn-ghost hidden">Sign Out</button>
+              <a id="scanner-newtab-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary hidden">Open App in New Tab</a>
+            </div>
+          </div>
+
+          <div id="scanner-workspace" class="hidden">
+            <div class="workspace-header">
+              <div>
+                <p class="kicker">Event-Day Check-In</p>
+                <h1>QR Code Scanner</h1>
+              </div>
+              <div class="scanner-controls-bar">
+                <label for="scanner-device-label" class="sr-only">Device or Gate Label</label>
+                <input
+                  type="text"
+                  id="scanner-device-label"
+                  class="device-input"
+                  maxlength="80"
+                  placeholder="Gate A · Phone 1"
+                />
+                <button type="button" id="scanner-sound-toggle" class="btn btn-secondary btn-sm">
+                  Audio: On
+                </button>
+              </div>
+            </div>
+
+            <div class="scanner-grid">
+              <div class="scanner-primary">
+                <div class="surface-panel">
+                  <div class="camera-controls">
+                    <select id="camera-select" aria-label="Select Camera">
+                      <option value="">Default Rear Camera</option>
+                    </select>
+                    <button type="button" id="start-camera-btn" class="btn btn-primary btn-sm">
+                      Start Camera
+                    </button>
+                    <button type="button" id="stop-camera-btn" class="btn btn-secondary btn-sm hidden">
+                      Stop Camera
+                    </button>
+                    <label for="qr-file-input" class="btn btn-ghost btn-sm">
+                      Scan Screenshot
+                      <input type="file" id="qr-file-input" accept="image/*" class="sr-only" />
+                    </label>
+                  </div>
+
+                  <div class="qr-reader-shell">
+                    <div id="qr-reader"></div>
+                    <div id="qr-reader-idle" class="qr-reader-idle">
+                      <p>Click <strong>Start Camera</strong> to scan an attendee's QR screenshot, or click <strong>Scan Screenshot</strong> to test an image file.</p>
+                    </div>
+                  </div>
+
+                  <form id="manual-token-form" class="manual-token-form">
+                    <label for="manual-token-input" class="sr-only">Manual QR Token</label>
+                    <input
+                      type="text"
+                      id="manual-token-input"
+                      placeholder="Manual fallback: paste token (EVT-...)"
+                      autocomplete="off"
+                    />
+                    <button type="submit" class="btn btn-secondary btn-sm">Check Token</button>
+                  </form>
+                </div>
+
+                <!-- Scanned Attendee Information Panel -->
+                <div id="scan-result-panel" class="surface-panel scan-result-panel hidden" role="status" aria-live="assertive">
+                  <div class="scan-result-top">
+                    <span id="scan-result-badge" class="scan-badge"></span>
+                    <button type="button" id="scan-clear-btn" class="btn btn-ghost btn-xs">Clear</button>
+                  </div>
+                  <h2 id="scan-result-title"></h2>
+                  <p id="scan-result-message"></p>
+                  <div id="scan-result-details" class="scan-details-grid"></div>
+                </div>
+              </div>
+
+              <aside class="surface-panel live-feed-panel">
+                <div class="panel-header-tight">
+                  <h2>Recent Check-Ins</h2>
+                  <p>Live updates across all staff scanners.</p>
+                </div>
+                <div id="live-checkin-feed" class="live-feed-list">
+                  <p class="muted-empty">No check-ins recorded yet.</p>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             VIEW 3: ATTENDEES & ALTERNATIVE / STAFF EMAIL ACCESS
+             ================================================================ -->
+        <section id="view-attendees" class="view-section" aria-labelledby="attendees-heading">
+          <div id="admin-auth-gate" class="surface-panel auth-gate">
+            <p class="kicker">Admin Console</p>
+            <h1 id="attendees-heading">Registered Attendees</h1>
+            <p class="lead-copy">
+              Sign in with an administrator Google account to view all registered attendees, export lists, and authorize your alternative or staff emails.
+            </p>
+            <div id="admin-unauthorized-info" class="inline-alert inline-alert-error hidden"></div>
+            <div id="admin-auth-error" class="inline-alert inline-alert-error hidden" style="margin-top: 0.75rem;" role="alert"></div>
+            <div style="margin-top: 1.25rem; display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+              <button type="button" id="admin-signin-btn" class="btn btn-primary">Sign In with Google</button>
+              <button type="button" id="admin-refresh-btn" class="btn btn-secondary hidden">Refresh Access</button>
+              <button type="button" id="admin-signout-btn" class="btn btn-ghost hidden">Sign Out</button>
+              <a id="admin-newtab-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary hidden">Open App in New Tab</a>
+            </div>
+          </div>
+
+          <div id="admin-workspace" class="hidden">
+            <div class="workspace-header">
+              <div>
+                <p class="kicker">Attendance Directory</p>
+                <h1>Registered Attendees</h1>
+              </div>
+              <div>
+                <button type="button" id="admin-export-csv-btn" class="btn btn-secondary btn-sm">Export CSV</button>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <span class="kpi-label">Total Registered</span>
+                <strong id="kpi-total" class="kpi-value">0</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Checked In</span>
+                <strong id="kpi-checkedin" class="kpi-value kpi-green">0</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Remaining</span>
+                <strong id="kpi-remaining" class="kpi-value">0</strong>
+              </div>
+            </div>
+
+            <div class="surface-panel toolbar-panel">
+              <div class="toolbar-row">
+                <div class="search-wrap">
+                  <label for="admin-search-input" class="sr-only">Search attendees</label>
+                  <input
+                    type="search"
+                    id="admin-search-input"
+                    placeholder="Search by name, phone, @telegram, or REG ID..."
+                  />
+                </div>
+                <div class="segmented-filters" role="group" aria-label="Filter check-in status">
+                  <button type="button" class="seg-btn is-active" data-status-filter="all">All</button>
+                  <button type="button" class="seg-btn" data-status-filter="checked_in">Checked In</button>
+                  <button type="button" class="seg-btn" data-status-filter="not_checked_in">Not Checked In</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="surface-panel table-panel">
+              <div class="table-meta-bar">
+                <span id="admin-result-count">0 records</span>
+                <span>Synced with Firestore</span>
+              </div>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Reg ID</th>
+                      <th>Full Name</th>
+                      <th>Phone Number</th>
+                      <th>Telegram</th>
+                      <th>Check-In Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-registrations-tbody">
+                    <tr>
+                      <td colspan="6" class="table-empty">Loading attendees...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Alternative & Staff Email Access -->
+            <div class="surface-panel staff-panel">
+              <div>
+                <h2>Alternative &amp; Staff Email Access</h2>
+                <p style="font-size: 0.86rem; color: var(--text-secondary); margin-top: 0.2rem;">
+                  Authorize your alternative Google email or additional staff emails so they can sign in, scan QR screenshots, and access attendee data.
+                </p>
+              </div>
+
+              <form id="staff-invite-form" class="invite-form">
+                <div class="field-group">
+                  <label for="invite-email">Alternative / Staff Google Email</label>
+                  <input type="email" id="invite-email" placeholder="your-alternative@gmail.com" required />
+                </div>
+                <div class="field-group">
+                  <label for="invite-role">Role</label>
+                  <select id="invite-role">
+                    <option value="staff">Scanner Staff</option>
+                    <option value="admin">Administrator (Full Data Access)</option>
+                  </select>
+                </div>
+                <div>
+                  <button type="submit" id="invite-submit-btn" class="btn btn-primary">Authorize Email</button>
+                </div>
+              </form>
+
+              <div id="staff-invite-alert" class="inline-alert hidden"></div>
+
+              <div class="staff-lists-grid">
+                <div>
+                  <h3 class="mini-heading">Authorized Invites</h3>
+                  <div id="staff-invites-list" class="compact-list"></div>
+                </div>
+                <div>
+                  <h3 class="mini-heading">Active Staff &amp; Admins</h3>
+                  <div id="staff-members-list" class="compact-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- QR Preview Modal -->
+      <div id="admin-qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-qr-title">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2 id="modal-qr-title">Attendee QR Pass</h2>
+            <button type="button" id="modal-close-btn" class="btn btn-ghost btn-xs">Close</button>
+          </div>
+          <div class="modal-body">
+            <div class="modal-qr-box">
+              <canvas id="modal-qr-canvas" width="220" height="220"></canvas>
+            </div>
+            <div id="modal-attendee-meta" class="modal-meta"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" id="modal-download-qr-btn" class="btn btn-primary btn-sm">Download QR</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="app-footer">
+        <span>EventGate · Registration &amp; QR Check-In</span>
+        <span>Real-time Firebase Sync</span>
+      </footer>
+    </div>
+
+    <!-- External CDN Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+    <!-- Single Embedded JavaScript Module -->
+    <script type="module">
+      import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
+      import {
+        getAuth,
+        GoogleAuthProvider,
+        onAuthStateChanged,
+        signInWithPopup,
+        signOut,
+      } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
+      import {
+        collection,
+        doc,
+        getDoc,
+        getDocFromServer,
+        getFirestore,
+        limit,
+        onSnapshot,
+        orderBy,
+        query,
+        runTransaction,
+        serverTimestamp,
+        setDoc,
+        updateDoc,
+        writeBatch,
+      } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+
+      /* ======================================================================
+         1. FIREBASE CONFIGURATION (Provisioned Project Config)
+         ====================================================================== */
+      const FIREBASE_CONFIG = {
+        projectId: 'gen-lang-client-0765925051',
+        appId: '1:1056904008485:web:08bd07ec842f6859a640cc',
+        apiKey: 'AIzaSyCMxuLljNgIBNp4_yntPOi4m4bvDwKGKGk',
+        authDomain: 'gen-lang-client-0765925051.firebaseapp.com',
+        firestoreDatabaseId: 'ai-studio-f3a02303-aea6-4780-9a55-52efeaf987d4',
+        storageBucket: 'gen-lang-client-0765925051.firebasestorage.app',
+        messagingSenderId: '1056904008485',
+      };
+
+      const APP_CONFIG = {
+        BOOTSTRAPPED_ADMIN_EMAIL: 'semerkelil11@gmail.com',
+        USE_CLOUD_FUNCTION: false,
+        CLOUD_FUNCTION_CHECKIN_URL: '',
+      };
+
+      /* ======================================================================
+         2. FIREBASE INITIALIZATION & ERROR HANDLING
+         ====================================================================== */
+      const app = initializeApp(FIREBASE_CONFIG);
+      const auth = getAuth(app);
+      const db = FIREBASE_CONFIG.firestoreDatabaseId
+        ? getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId)
+        : getFirestore(app);
+      const googleProvider = new GoogleAuthProvider();
+      googleProvider.addScope('email');
+      googleProvider.addScope('profile');
+      googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+      const OperationType = {
+        CREATE: 'create',
+        UPDATE: 'update',
+        DELETE: 'delete',
+        LIST: 'list',
+        GET: 'get',
+        WRITE: 'write',
+      };
+
+      function handleFirestoreError(error, operationType, path) {
+        const errInfo = {
+          error: error instanceof Error ? error.message : String(error),
+          authInfo: {
+            userId: auth.currentUser ? auth.currentUser.uid : null,
+            email: auth.currentUser ? auth.currentUser.email : null,
+            emailVerified: auth.currentUser ? auth.currentUser.emailVerified : null,
+            isAnonymous: auth.currentUser ? auth.currentUser.isAnonymous : null,
+            tenantId: auth.currentUser ? auth.currentUser.tenantId : null,
+            providerInfo: auth.currentUser
+              ? (auth.currentUser.providerData || []).map((p) => ({
+                  providerId: p.providerId,
+                  email: p.email,
+                }))
+              : [],
+          },
+          operationType,
+          path,
+        };
+        console.error('Firestore Error:', JSON.stringify(errInfo));
+        throw new Error(JSON.stringify(errInfo));
+      }
+
+      function reportAsyncFirestoreError(error, operationType, path, fallbackMessage) {
+        try {
+          handleFirestoreError(error, operationType, path);
+        } catch (wrappedErr) {
+          showGlobalBanner(fallbackMessage || 'Firestore sync failed. Check permissions or connection.', 'error');
+          return wrappedErr;
+        }
+      }
+
+      async function testConnection() {
+        try {
+          await getDocFromServer(doc(db, 'test', 'connection'));
+        } catch (error) {
+          if (error instanceof Error && error.message.includes('the client is offline')) {
+            console.error('Please check your Firebase configuration. Firestore is offline.');
+            showGlobalBanner('Unable to reach Firestore. Check your connection or config.', 'error');
+          }
+        }
+      }
+
+      /* ======================================================================
+         3. STATE
+         ====================================================================== */
+      const state = {
+        activeView: 'register',
+        user: null,
+        role: null,
+        isSigningIn: false,
+        authError: '',
+        showNewTabHelp: false,
+        registrations: [],
+        staffMembers: [],
+        staffInvites: [],
+        checkInLogs: [],
+        filters: { search: '', status: 'all' },
+        unsubscribers: {
+          registrations: null,
+          staff: null,
+          invites: null,
+          checkInLogs: null,
+        },
+        currentPass: null,
+        modalPass: null,
+        deleteConfirmId: null,
+        scanner: {
+          instance: null,
+          isRunning: false,
+          isProcessing: false,
+          lastToken: '',
+          lastScanTs: 0,
+          audioEnabled: true,
+        },
+      };
+
+      /* ======================================================================
+         4. HELPERS
+         ====================================================================== */
+      async function sha256Hex(input) {
+        const bytes = new TextEncoder().encode(input);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', bytes);
+        return Array.from(new Uint8Array(hashBuffer))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+      }
+
+      function randomBase32(length) {
+        const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        const bytes = new Uint8Array(length);
+        crypto.getRandomValues(bytes);
+        let out = '';
+        for (let i = 0; i < length; i += 1) out += alphabet[bytes[i] % alphabet.length];
+        return out;
+      }
+
+      function randomHex(byteLength) {
+        const bytes = new Uint8Array(byteLength);
+        crypto.getRandomValues(bytes);
+        return Array.from(bytes)
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+      }
+
+      function generateRegistrationId() {
+        return `REG-2026-${randomBase32(6)}`;
+      }
+
+      function generateQrToken() {
+        return `EVT-${randomHex(16)}`;
+      }
+
+      function generateLogId() {
+        return `LOG-${Date.now()}-${randomHex(6)}`;
+      }
+
+      function normalizePhoneDigits(phone) {
+        return String(phone || '').replace(/\D/g, '');
+      }
+
+      function normalizeTelegram(raw) {
+        const trimmed = String(raw || '').trim();
+        if (!trimmed) return '';
+        return trimmed.startsWith('@') ? trimmed : `@${trimmed}`;
+      }
+
+      function isValidTelegram(handle) {
+        return /^@[a-zA-Z0-9_]{1,63}$/.test(handle);
+      }
+
+      function isValidEmail(email) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length >= 5 && email.length <= 150;
+      }
+
+      function isValidQrTokenFormat(token) {
+        return /^[a-zA-Z0-9_\-]{16,128}$/.test(token);
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function sanitizeCsvCell(value) {
+        const str = String(value ?? '');
+        const safe = /^[=+\-@]/.test(str) ? `'${str}` : str;
+        return `"${safe.replace(/"/g, '""')}"`;
+      }
+
+      function formatTimestamp(ts) {
+        if (!ts) return '—';
+        const date = typeof ts.toDate === 'function' ? ts.toDate() : new Date(ts);
+        if (Number.isNaN(date.getTime())) return '—';
+        return date.toLocaleString(undefined, {
+          month: 'short',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        });
+      }
+
+      function showGlobalBanner(message, type = 'info') {
+        const banner = document.getElementById('global-banner');
+        const textEl = document.getElementById('global-banner-text');
+        banner.className = 'global-banner';
+        if (type === 'error') banner.classList.add('is-error');
+        if (type === 'success') banner.classList.add('is-success');
+        textEl.textContent = message;
+        banner.classList.remove('hidden');
+      }
+
+      function showInlineAlert(elementId, message, type = 'error') {
+        const el = document.getElementById(elementId);
+        if (!el) return;
+        el.textContent = message;
+        el.className = `inline-alert ${type === 'success' ? 'inline-alert-success' : 'inline-alert-error'}`;
+        el.classList.remove('hidden');
+      }
+
+      function hideInlineAlert(elementId) {
+        const el = document.getElementById(elementId);
+        if (el) el.classList.add('hidden');
+      }
+
+      function playFeedbackTone(kind) {
+        if (!state.scanner.audioEnabled) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          if (kind === 'success') {
+            osc.frequency.setValueAtTime(760, ctx.currentTime);
+            osc.frequency.setValueAtTime(980, ctx.currentTime + 0.08);
+            gain.gain.setValueAtTime(0.08, ctx.currentTime);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.18);
+          } else {
+            osc.frequency.setValueAtTime(240, ctx.currentTime);
+            gain.gain.setValueAtTime(0.09, ctx.currentTime);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.24);
+          }
+        } catch {
+          // Audio is optional
+        }
+      }
+
+      function renderQrToCanvas(canvas, token, size = 220) {
+        if (!window.QRCode || typeof window.QRCode.toCanvas !== 'function') {
+          showGlobalBanner('QR generator failed to load. Check internet connection.', 'error');
+          return;
+        }
+        window.QRCode.toCanvas(
+          canvas,
+          token,
+          {
+            width: size,
+            margin: 2,
+            errorCorrectionLevel: 'H',
+            color: { dark: '#0A0A0B', light: '#FFFFFF' },
+          },
+          (err) => {
+            if (err) console.error('QR render error:', err);
+          }
+        );
+      }
+
+      function triggerDownload(url, filename) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      function downloadPassImage(pass) {
+        const qrCanvas = document.getElementById('instant-qr-canvas');
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = 720;
+        exportCanvas.height = 820;
+        const ctx = exportCanvas.getContext('2d');
+        if (!ctx) return;
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, 720, 820);
+
+        ctx.fillStyle = '#52525B';
+        ctx.fillRect(0, 0, 720, 14);
+
+        ctx.fillStyle = '#0A0A0B';
+        ctx.font = 'bold 28px Outfit, sans-serif';
+        ctx.fillText('EventGate Pass', 48, 72);
+
+        ctx.font = 'bold 20px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(pass.registrationId, 672, 72);
+        ctx.textAlign = 'left';
+
+        ctx.strokeStyle = '#E4E4E7';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(48, 100);
+        ctx.lineTo(672, 100);
+        ctx.stroke();
+
+        // QR Code centered
+        ctx.strokeRect(180, 140, 360, 360);
+        ctx.drawImage(qrCanvas, 200, 160, 320, 320);
+
+        ctx.beginPath();
+        ctx.moveTo(48, 540);
+        ctx.lineTo(672, 540);
+        ctx.stroke();
+
+        ctx.fillStyle = '#71717A';
+        ctx.font = 'bold 14px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('FULL NAME', 48, 588);
+        ctx.fillText('PHONE NUMBER', 48, 668);
+        ctx.fillText('TELEGRAM USERNAME', 380, 668);
+
+        ctx.fillStyle = '#0A0A0B';
+        ctx.font = 'bold 26px Outfit, sans-serif';
+        ctx.fillText(pass.fullName.slice(0, 34), 48, 622);
+
+        ctx.font = 'bold 22px "JetBrains Mono", monospace';
+        ctx.fillText(pass.phone, 48, 704);
+        ctx.fillText(pass.telegram, 380, 704);
+
+        ctx.fillStyle = '#52525B';
+        ctx.font = '15px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('Show this screenshot at the entrance for event-day check-in.', 48, 772);
+
+        triggerDownload(exportCanvas.toDataURL('image/png'), `EventGate-${pass.registrationId}.png`);
+      }
+
+      /* ====================================================================
+         5. NAVIGATION
+         ==================================================================== */
+      function switchView(viewName) {
+        const valid = ['register', 'scanner', 'attendees'];
+        const target = valid.includes(viewName) ? viewName : 'register';
+        state.activeView = target;
+
+        document.querySelectorAll('.view-section').forEach((sec) => {
+          sec.classList.toggle('is-active', sec.id === `view-${target}`);
+        });
+
+        document.querySelectorAll('.nav-link').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.view === target);
+        });
+
+        if (target !== 'scanner' && state.scanner.isRunning) {
+          stopCameraScanner();
+        }
+
+        if (window.location.hash !== `#${target}`) {
+          history.replaceState(null, '', `#${target}`);
+        }
+      }
+
+      /* ====================================================================
+         6. PUBLIC REGISTRATION -> INSTANT QR CODE
+         ==================================================================== */
+      function validateForm() {
+        ['fullname', 'phone', 'telegram'].forEach((k) => {
+          document.getElementById(`err-${k}`).textContent = '';
+        });
+        hideInlineAlert('reg-form-alert');
+
+        const fullName = document.getElementById('reg-fullname').value.trim();
+        const phone = document.getElementById('reg-phone').value.trim();
+        const telegram = normalizeTelegram(document.getElementById('reg-telegram').value);
+
+        let ok = true;
+
+        if (fullName.length < 2 || fullName.length > 100) {
+          document.getElementById('err-fullname').textContent = 'Enter your full name (2–100 characters).';
+          ok = false;
+        }
+
+        const digits = normalizePhoneDigits(phone);
+        if (digits.length < 7 || phone.length < 7 || phone.length > 25) {
+          document.getElementById('err-phone').textContent = 'Enter a valid phone number (at least 7 digits).';
+          ok = false;
+        }
+
+        if (!isValidTelegram(telegram)) {
+          document.getElementById('err-telegram').textContent =
+            'Enter a valid Telegram username (letters, numbers, underscores).';
+          ok = false;
+        }
+
+        return ok ? { fullName, phone, telegram } : null;
+      }
+
+      async function handleRegistrationSubmit(event) {
+        event.preventDefault();
+        const data = validateForm();
+        if (!data) return;
+
+        const btn = document.getElementById('register-submit-btn');
+        btn.disabled = true;
+        btn.textContent = 'Generating QR Code...';
+
+        try {
+          const phoneDigits = normalizePhoneDigits(data.phone);
+          const telegramLower = data.telegram.toLowerCase();
+
+          const phoneHash = await sha256Hex(phoneDigits);
+          const telegramHash = await sha256Hex(telegramLower);
+
+          const phoneLockRef = doc(db, 'registrationLocks', `phone_${phoneHash}`);
+          const tgLockRef = doc(db, 'registrationLocks', `telegram_${telegramHash}`);
+
+          let phoneLockSnap;
+          let tgLockSnap;
+          try {
+            [phoneLockSnap, tgLockSnap] = await Promise.all([
+              getDoc(phoneLockRef),
+              getDoc(tgLockRef),
+            ]);
+          } catch (err) {
+            handleFirestoreError(err, OperationType.GET, 'registrationLocks');
+          }
+
+          if (phoneLockSnap.exists()) {
+            showInlineAlert('reg-form-alert', 'This phone number is already registered.', 'error');
+            return;
+          }
+
+          if (tgLockSnap.exists()) {
+            showInlineAlert('reg-form-alert', 'This Telegram username is already registered.', 'error');
+            return;
+          }
+
+          const registrationId = generateRegistrationId();
+          const qrToken = generateQrToken();
+          const now = serverTimestamp();
+
+          const batch = writeBatch(db);
+
+          batch.set(doc(db, 'registrations', registrationId), {
+            registrationId,
+            fullName: data.fullName.slice(0, 100),
+            phone: data.phone.slice(0, 25),
+            telegram: data.telegram.slice(0, 64),
+            qrToken,
+            status: 'active',
+            checkedIn: false,
+            checkedInAt: null,
+            checkedInByUid: null,
+            checkedInByEmail: null,
+            phoneHash,
+            telegramHash,
+            createdAt: now,
+            updatedAt: now,
+          });
+
+          batch.set(phoneLockRef, {
+            lockType: 'phone',
+            registrationId,
+            createdAt: now,
+          });
+
+          batch.set(tgLockRef, {
+            lockType: 'telegram',
+            registrationId,
+            createdAt: now,
+          });
+
+          batch.set(doc(db, 'qrTokens', qrToken), {
+            qrToken,
+            registrationId,
+            active: true,
+            checkedIn: false,
+            checkedInAt: null,
+            checkedInByUid: null,
+            checkedInByEmail: null,
+            createdAt: now,
+            updatedAt: now,
+          });
+
+          try {
+            await batch.commit();
+          } catch (err) {
+            handleFirestoreError(err, OperationType.CREATE, `registrations/${registrationId}`);
+          }
+
+          state.currentPass = {
+            registrationId,
+            fullName: data.fullName,
+            phone: data.phone,
+            telegram: data.telegram,
+            qrToken,
+          };
+
+          // Instantly display the QR code pass for screenshot
+          document.getElementById('pass-reg-id').textContent = registrationId;
+          document.getElementById('pass-name').textContent = data.fullName;
+          document.getElementById('pass-phone').textContent = data.phone;
+          document.getElementById('pass-telegram').textContent = data.telegram;
+
+          renderQrToCanvas(document.getElementById('instant-qr-canvas'), qrToken, 220);
+
+          document.getElementById('registration-form-wrapper').classList.add('hidden');
+          document.getElementById('registration-pass-result').classList.remove('hidden');
+          document.getElementById('registration-form').reset();
+        } catch (err) {
+          console.error(err);
+          showInlineAlert(
+            'reg-form-alert',
+            'Unable to save registration. Please check your connection and try again.',
+            'error'
+          );
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Get My QR Code';
+        }
+      }
+
+      /* ====================================================================
+         7. AUTHENTICATION & ROLE ACCESS
+         ==================================================================== */
+      function setSignInLoading(loading) {
+        state.isSigningIn = loading;
+        const topBtn = document.getElementById('topbar-signin-btn');
+        const scanBtn = document.getElementById('scanner-signin-btn');
+        const adminBtn = document.getElementById('admin-signin-btn');
+
+        [topBtn, scanBtn, adminBtn].forEach((btn) => {
+          if (btn) btn.disabled = loading;
+        });
+
+        if (topBtn) topBtn.textContent = loading ? 'Signing In...' : 'Staff Sign In';
+        if (scanBtn) {
+          scanBtn.textContent = loading
+            ? 'Signing In...'
+            : state.user
+              ? 'Switch Google Account'
+              : 'Sign In with Google';
+        }
+        if (adminBtn) {
+          adminBtn.textContent = loading
+            ? 'Signing In...'
+            : state.user
+              ? 'Switch Google Account'
+              : 'Sign In with Google';
+        }
+      }
+
+      function formatAuthError(err) {
+        const code = err && err.code ? String(err.code) : '';
+        if (code === 'auth/popup-blocked') {
+          return {
+            message:
+              'Sign-in popup was blocked by your browser. Allow popups for this site, or click "Open App in New Tab" to sign in.',
+            showNewTab: true,
+          };
+        }
+        if (code === 'auth/popup-closed-by-user') {
+          return {
+            message:
+              'Sign-in popup closed before finishing. Try again, or click "Open App in New Tab" if your browser blocks embedded popups.',
+            showNewTab: true,
+          };
+        }
+        if (code === 'auth/cancelled-popup-request') {
+          return {
+            message: 'Another sign-in popup was interrupted. Please click Sign In once and finish in the popup window.',
+            showNewTab: false,
+          };
+        }
+        if (code === 'auth/unauthorized-domain') {
+          return {
+            message: `Domain "${window.location.hostname}" is not authorized in Firebase Authentication settings.`,
+            showNewTab: false,
+          };
+        }
+        if (code === 'auth/operation-not-allowed') {
+          return {
+            message: 'Google Sign-In is disabled in Firebase Authentication for this project.',
+            showNewTab: false,
+          };
+        }
+        if (code === 'auth/network-request-failed') {
+          return {
+            message: 'Network error during Google Sign-In. Check your internet connection and try again.',
+            showNewTab: false,
+          };
+        }
+        if (code === 'auth/web-storage-unsupported') {
+          return {
+            message:
+              'Browser storage is blocked in this embedded frame. Click "Open App in New Tab" to sign in directly.',
+            showNewTab: true,
+          };
+        }
+        return {
+          message: `Sign-in failed${code ? ` (${code})` : ''}: ${(err && err.message) || 'Unable to sign in.'}`,
+          showNewTab: true,
+        };
+      }
+
+      function renderAuthErrors() {
+        const msg = state.authError;
+        ['scanner-auth-error', 'admin-auth-error'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (msg) {
+            el.textContent = msg;
+            el.classList.remove('hidden');
+          } else {
+            el.textContent = '';
+            el.classList.add('hidden');
+          }
+        });
+
+        ['scanner-newtab-link', 'admin-newtab-link'].forEach((id) => {
+          const link = document.getElementById(id);
+          if (!link) return;
+          link.href = window.location.href;
+          link.classList.toggle('hidden', !state.showNewTabHelp);
+        });
+      }
+
+      async function signInWithGoogle() {
+        if (state.isSigningIn) return;
+        state.authError = '';
+        state.showNewTabHelp = false;
+        renderAuthErrors();
+        setSignInLoading(true);
+
+        try {
+          const credential = await signInWithPopup(auth, googleProvider);
+          if (credential && credential.user) {
+            await applyAuthenticatedUser(credential.user, { fromExplicitSignIn: true });
+          }
+        } catch (err) {
+          console.error('Google Sign-In error:', err);
+          const formatted = formatAuthError(err);
+          state.authError = formatted.message;
+          state.showNewTabHelp = formatted.showNewTab;
+          renderAuthErrors();
+          showGlobalBanner(formatted.message, 'error');
+        } finally {
+          setSignInLoading(false);
+        }
+      }
+
+      async function resolveUserRole(user) {
+        if (!user) return { role: null, reason: 'signed-out', message: '' };
+
+        const rawEmail =
+          user.email ||
+          ((user.providerData || []).find((p) => p && p.email) || {}).email ||
+          '';
+        const emailLower = rawEmail.trim().toLowerCase();
+
+        if (!emailLower) {
+          return {
+            role: null,
+            reason: 'no-email',
+            message: 'Signed-in Google account did not return an email address.',
+          };
+        }
+
+        if (user.emailVerified === false) {
+          return {
+            role: null,
+            reason: 'unverified-email',
+            message: `Google email ${emailLower} is not marked as verified.`,
+          };
+        }
+
+        if (emailLower === APP_CONFIG.BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
+          return { role: 'admin', reason: 'bootstrapped-admin', message: '' };
+        }
+
+        const staffRef = doc(db, 'staff', user.uid);
+        let staffSnap = null;
+        try {
+          staffSnap = await getDoc(staffRef);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.GET, `staff/${user.uid}`);
+        }
+
+        if (staffSnap && staffSnap.exists()) {
+          const d = staffSnap.data();
+          if (d.active) {
+            return { role: d.role, reason: 'staff-record', message: '' };
+          }
+          return {
+            role: null,
+            reason: 'disabled',
+            message: `Staff access for ${emailLower} is currently disabled by the admin.`,
+          };
+        }
+
+        const inviteHash = await sha256Hex(emailLower);
+        try {
+          const inviteSnap = await getDoc(doc(db, 'staffInvites', inviteHash));
+          if (inviteSnap.exists()) {
+            const inv = inviteSnap.data();
+            if (inv.active && inv.email.trim().toLowerCase() === emailLower) {
+              const now = serverTimestamp();
+              try {
+                await setDoc(staffRef, {
+                  uid: user.uid,
+                  email: emailLower,
+                  displayName: (user.displayName || emailLower).slice(0, 100),
+                  role: inv.role,
+                  active: true,
+                  inviteHash,
+                  createdAt: now,
+                  updatedAt: now,
+                });
+              } catch (writeErr) {
+                handleFirestoreError(writeErr, OperationType.CREATE, `staff/${user.uid}`);
+              }
+              return { role: inv.role, reason: 'invite-activated', message: '' };
+            }
+          }
+        } catch (err) {
+          if (err && err.code !== 'permission-denied') {
+            console.warn('Invite lookup issue:', err);
+          }
+        }
+
+        return { role: null, reason: 'not-authorized', message: '' };
+      }
+
+      let authSyncQueue = Promise.resolve();
+
+      function applyAuthenticatedUser(user, options = {}) {
+        const run = async () => {
+          const { fromExplicitSignIn = false } = options;
+          state.user = user || null;
+          state.authError = '';
+          state.showNewTabHelp = false;
+
+          let roleResult = { role: null, reason: 'signed-out', message: '' };
+          if (user) {
+            try {
+              roleResult = await resolveUserRole(user);
+            } catch (err) {
+              console.error('Role resolution error:', err);
+              state.authError =
+                'Signed in, but could not verify staff permissions with Firestore. Check your connection and click Refresh Access.';
+            }
+          }
+
+          state.role = roleResult.role;
+          if (!state.authError && roleResult.message) {
+            state.authError = roleResult.message;
+          }
+
+          updateAuthUI();
+          renderAuthErrors();
+
+          if (state.role) {
+            startAuthorizedListeners();
+            if (fromExplicitSignIn) {
+              showGlobalBanner(`Signed in as ${user.email} (${state.role}).`, 'success');
+            }
+          } else {
+            clearListeners();
+            state.registrations = [];
+            state.checkInLogs = [];
+            if (state.authError) {
+              showGlobalBanner(state.authError, 'error');
+            } else if (fromExplicitSignIn && user) {
+              showGlobalBanner(
+                `Signed in as ${user.email}. Authorize this email under Attendees using ${APP_CONFIG.BOOTSTRAPPED_ADMIN_EMAIL} to enable Scanner/Admin access.`,
+                'info'
+              );
+            }
+          }
+        };
+
+        authSyncQueue = authSyncQueue.then(run, run);
+        return authSyncQueue;
+      }
+
+      function clearListeners() {
+        Object.keys(state.unsubscribers).forEach((k) => {
+          if (typeof state.unsubscribers[k] === 'function') {
+            state.unsubscribers[k]();
+            state.unsubscribers[k] = null;
+          }
+        });
+      }
+
+      function updateAuthUI() {
+        const userSummary = document.getElementById('auth-user-summary');
+        const userEmailEl = document.getElementById('auth-user-email');
+        const signInBtn = document.getElementById('topbar-signin-btn');
+
+        const scannerGate = document.getElementById('scanner-auth-gate');
+        const scannerWorkspace = document.getElementById('scanner-workspace');
+        const scannerUnauth = document.getElementById('scanner-unauthorized-info');
+        const scannerSignInBtn = document.getElementById('scanner-signin-btn');
+        const scannerRefreshBtn = document.getElementById('scanner-refresh-btn');
+        const scannerSignOutBtn = document.getElementById('scanner-signout-btn');
+
+        const adminGate = document.getElementById('admin-auth-gate');
+        const adminWorkspace = document.getElementById('admin-workspace');
+        const adminUnauth = document.getElementById('admin-unauthorized-info');
+        const adminSignInBtn = document.getElementById('admin-signin-btn');
+        const adminRefreshBtn = document.getElementById('admin-refresh-btn');
+        const adminSignOutBtn = document.getElementById('admin-signout-btn');
+
+        if (!state.user) {
+          userSummary.classList.add('hidden');
+          signInBtn.classList.remove('hidden');
+
+          scannerGate.classList.remove('hidden');
+          scannerWorkspace.classList.add('hidden');
+          scannerUnauth.classList.add('hidden');
+          scannerSignInBtn.textContent = state.isSigningIn ? 'Signing In...' : 'Sign In with Google';
+          scannerSignInBtn.classList.remove('hidden');
+          scannerRefreshBtn.classList.add('hidden');
+          scannerSignOutBtn.classList.add('hidden');
+
+          adminGate.classList.remove('hidden');
+          adminWorkspace.classList.add('hidden');
+          adminUnauth.classList.add('hidden');
+          adminSignInBtn.textContent = state.isSigningIn ? 'Signing In...' : 'Sign In with Google';
+          adminSignInBtn.classList.remove('hidden');
+          adminRefreshBtn.classList.add('hidden');
+          adminSignOutBtn.classList.add('hidden');
+          return;
+        }
+
+        const displayEmail = state.user.email || 'Signed-in account';
+        userEmailEl.textContent = `${displayEmail} (${state.role || 'visitor'})`;
+        userSummary.classList.remove('hidden');
+        signInBtn.classList.add('hidden');
+
+        if (state.role === 'admin' || state.role === 'staff') {
+          scannerGate.classList.add('hidden');
+          scannerWorkspace.classList.remove('hidden');
+        } else {
+          scannerGate.classList.remove('hidden');
+          scannerWorkspace.classList.add('hidden');
+          scannerSignInBtn.textContent = state.isSigningIn ? 'Signing In...' : 'Switch Google Account';
+          scannerSignInBtn.classList.remove('hidden');
+          scannerRefreshBtn.classList.remove('hidden');
+          scannerSignOutBtn.classList.remove('hidden');
+          scannerUnauth.textContent = `Signed in as ${displayEmail}. Ask the admin (${APP_CONFIG.BOOTSTRAPPED_ADMIN_EMAIL}) to authorize this email under Attendees -> Alternative & Staff Email Access.`;
+          scannerUnauth.classList.remove('hidden');
+        }
+
+        if (state.role === 'admin') {
+          adminGate.classList.add('hidden');
+          adminWorkspace.classList.remove('hidden');
+        } else {
+          adminGate.classList.remove('hidden');
+          adminWorkspace.classList.add('hidden');
+          adminSignInBtn.textContent = state.isSigningIn ? 'Signing In...' : 'Switch Google Account';
+          adminSignInBtn.classList.remove('hidden');
+          adminRefreshBtn.classList.remove('hidden');
+          adminSignOutBtn.classList.remove('hidden');
+          adminUnauth.textContent = `Signed in as ${displayEmail}. Administrator permissions are required to view the full attendee directory, or authorize this email via ${APP_CONFIG.BOOTSTRAPPED_ADMIN_EMAIL}.`;
+          adminUnauth.classList.remove('hidden');
+        }
+      }
+
+      function startAuthorizedListeners() {
+        clearListeners();
+
+        if (state.role === 'admin') {
+          state.unsubscribers.registrations = onSnapshot(
+            query(collection(db, 'registrations'), orderBy('createdAt', 'desc'), limit(500)),
+            (snap) => {
+              state.registrations = snap.docs.map((d) => d.data());
+              renderAttendeesTable();
+            },
+            (err) => reportAsyncFirestoreError(err, OperationType.LIST, 'registrations', 'Unable to load attendees list from Firestore.')
+          );
+
+          state.unsubscribers.staff = onSnapshot(
+            query(collection(db, 'staff'), limit(100)),
+            (snap) => {
+              state.staffMembers = snap.docs.map((d) => d.data());
+              renderStaffLists();
+            },
+            (err) => reportAsyncFirestoreError(err, OperationType.LIST, 'staff', 'Unable to load staff list from Firestore.')
+          );
+
+          state.unsubscribers.invites = onSnapshot(
+            query(collection(db, 'staffInvites'), limit(100)),
+            (snap) => {
+              state.staffInvites = snap.docs.map((d) => d.data());
+              renderStaffLists();
+            },
+            (err) => reportAsyncFirestoreError(err, OperationType.LIST, 'staffInvites', 'Unable to load invited emails from Firestore.')
+          );
+        }
+
+        if (state.role === 'admin' || state.role === 'staff') {
+          state.unsubscribers.checkInLogs = onSnapshot(
+            query(collection(db, 'checkInLogs'), orderBy('checkedInAt', 'desc'), limit(30)),
+            (snap) => {
+              state.checkInLogs = snap.docs.map((d) => d.data());
+              renderLiveCheckInFeed();
+            },
+            (err) => reportAsyncFirestoreError(err, OperationType.LIST, 'checkInLogs', 'Unable to sync check-in feed from Firestore.')
+          );
+        }
+      }
+
+      /* ====================================================================
+         8. EVENT-DAY QR SCANNER & CHECK-IN
+         ==================================================================== */
+      class ScanValidationError extends Error {
+        constructor(code, message, details = null) {
+          super(message);
+          this.code = code;
+          this.details = details;
+        }
+      }
+
+      async function performCheckIn(rawToken) {
+        const qrToken = String(rawToken || '').trim();
+        if (!isValidQrTokenFormat(qrToken)) {
+          displayScanResult(
+            'error',
+            'INVALID QR',
+            'Unrecognized QR Code',
+            'This QR code does not contain a valid EventGate token.',
+            null
+          );
+          playFeedbackTone('error');
+          return;
+        }
+
+        if (!state.user || (state.role !== 'admin' && state.role !== 'staff')) {
+          displayScanResult(
+            'error',
+            'UNAUTHORIZED',
+            'Staff Sign-In Required',
+            'Sign in with an authorized staff account to scan attendees.',
+            null
+          );
+          playFeedbackTone('error');
+          return;
+        }
+
+        const deviceLabel = (
+          document.getElementById('scanner-device-label').value.trim() || 'Gate Terminal'
+        ).slice(0, 80);
+
+        if (APP_CONFIG.USE_CLOUD_FUNCTION && APP_CONFIG.CLOUD_FUNCTION_CHECKIN_URL) {
+          try {
+            const idToken = await state.user.getIdToken();
+            const res = await fetch(APP_CONFIG.CLOUD_FUNCTION_CHECKIN_URL, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${idToken}`,
+              },
+              body: JSON.stringify({ qrToken, deviceLabel }),
+            });
+            const result = await res.json();
+            if (!res.ok) {
+              const variant = result.code === 'ALREADY_CHECKED_IN' ? 'warning' : 'error';
+              displayScanResult(variant, result.code || 'DENIED', result.title || 'Check-In Rejected', result.message, result.details || null);
+              playFeedbackTone('error');
+              return;
+            }
+            displayScanResult('success', 'CHECKED IN', result.details.fullName, 'Attendee verified and checked in.', result.details);
+            playFeedbackTone('success');
+            return;
+          } catch (err) {
+            console.error(err);
+            displayScanResult('error', 'NETWORK ERROR', 'Server Unreachable', 'Failed to reach Cloud Function.', null);
+            playFeedbackTone('error');
+            return;
+          }
+        }
+
+        try {
+          const details = await runTransaction(db, async (tx) => {
+            const tokenRef = doc(db, 'qrTokens', qrToken);
+            const tokenSnap = await tx.get(tokenRef);
+
+            if (!tokenSnap.exists()) {
+              throw new ScanValidationError('NOT_FOUND', 'QR pass not found in database.');
+            }
+
+            const tokenData = tokenSnap.data();
+            const regRef = doc(db, 'registrations', tokenData.registrationId);
+            const regSnap = await tx.get(regRef);
+
+            if (!regSnap.exists()) {
+              throw new ScanValidationError('NOT_FOUND', 'Attendee record not found.');
+            }
+
+            const reg = regSnap.data();
+
+            if (!tokenData.active || reg.status !== 'active') {
+              throw new ScanValidationError('CANCELLED', 'This registration has been cancelled.', {
+                fullName: reg.fullName,
+                phone: reg.phone,
+                telegram: reg.telegram,
+                registrationId: reg.registrationId,
+              });
+            }
+
+            if (tokenData.checkedIn === true || reg.checkedIn === true) {
+              throw new ScanValidationError(
+                'ALREADY_CHECKED_IN',
+                'This QR code was already scanned and checked in.',
+                {
+                  fullName: reg.fullName,
+                  phone: reg.phone,
+                  telegram: reg.telegram,
+                  registrationId: reg.registrationId,
+                  checkedInAt: formatTimestamp(tokenData.checkedInAt || reg.checkedInAt),
+                  checkedInByEmail: tokenData.checkedInByEmail || reg.checkedInByEmail || 'Staff',
+                }
+              );
+            }
+
+            const now = serverTimestamp();
+            const logId = generateLogId();
+
+            tx.update(tokenRef, {
+              checkedIn: true,
+              checkedInAt: now,
+              checkedInByUid: state.user.uid,
+              checkedInByEmail: state.user.email,
+              updatedAt: now,
+            });
+
+            tx.update(regRef, {
+              checkedIn: true,
+              checkedInAt: now,
+              checkedInByUid: state.user.uid,
+              checkedInByEmail: state.user.email,
+              updatedAt: now,
+            });
+
+            tx.set(doc(db, 'checkInLogs', logId), {
+              logId,
+              registrationId: reg.registrationId,
+              qrToken,
+              fullName: reg.fullName,
+              phone: reg.phone,
+              telegram: reg.telegram,
+              staffUid: state.user.uid,
+              staffEmail: state.user.email,
+              deviceLabel,
+              checkedInAt: now,
+            });
+
+            return {
+              fullName: reg.fullName,
+              phone: reg.phone,
+              telegram: reg.telegram,
+              registrationId: reg.registrationId,
+              checkedInAt: new Date().toLocaleTimeString(),
+              checkedInByEmail: state.user.email,
+              deviceLabel,
+            };
+          });
+
+          displayScanResult(
+            'success',
+            'CHECKED IN',
+            details.fullName,
+            `Attendee verified and checked in at ${details.deviceLabel}.`,
+            details
+          );
+          playFeedbackTone('success');
+        } catch (err) {
+          if (err instanceof ScanValidationError) {
+            if (err.code === 'ALREADY_CHECKED_IN') {
+              displayScanResult(
+                'warning',
+                'ALREADY USED',
+                err.details ? err.details.fullName : 'Already Checked In',
+                err.message,
+                err.details
+              );
+            } else {
+              displayScanResult('error', 'INVALID PASS', 'Entry Denied', err.message, err.details);
+            }
+            playFeedbackTone('error');
+            return;
+          }
+          handleFirestoreError(err, OperationType.WRITE, `qrTokens/${qrToken}`);
+        }
+      }
+
+      function displayScanResult(variant, badgeText, title, message, details) {
+        const panel = document.getElementById('scan-result-panel');
+        const badge = document.getElementById('scan-result-badge');
+        const titleEl = document.getElementById('scan-result-title');
+        const msgEl = document.getElementById('scan-result-message');
+        const detailsEl = document.getElementById('scan-result-details');
+
+        panel.className = `surface-panel scan-result-panel is-${variant}`;
+        badge.textContent = badgeText;
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+
+        if (!details) {
+          detailsEl.innerHTML = '';
+          detailsEl.classList.add('hidden');
+        } else {
+          detailsEl.classList.remove('hidden');
+          const rows = [];
+          if (details.fullName) rows.push(['Full Name', details.fullName]);
+          if (details.phone) rows.push(['Phone Number', details.phone]);
+          if (details.telegram) rows.push(['Telegram Username', details.telegram]);
+          if (details.registrationId) rows.push(['Registration ID', details.registrationId]);
+          if (details.checkedInAt) rows.push(['Check-In Time', details.checkedInAt]);
+          if (details.checkedInByEmail) rows.push(['Scanned By', details.checkedInByEmail]);
+
+          detailsEl.innerHTML = rows
+            .map(
+              ([label, val]) => `
+              <div class="scan-detail-cell">
+                <span>${escapeHtml(label)}</span>
+                <strong>${escapeHtml(val)}</strong>
+              </div>
+            `
+            )
+            .join('');
+        }
+
+        panel.classList.remove('hidden');
+      }
+
+      function renderLiveCheckInFeed() {
+        const feedEl = document.getElementById('live-checkin-feed');
+        if (state.checkInLogs.length === 0) {
+          feedEl.innerHTML = '<p class="muted-empty">No check-ins recorded yet.</p>';
+          return;
+        }
+
+        feedEl.innerHTML = state.checkInLogs
+          .map(
+            (log) => `
+            <div class="feed-item">
+              <div class="feed-item-top">
+                <strong>${escapeHtml(log.fullName)}</strong>
+                <span class="cell-mono">${escapeHtml(log.telegram)}</span>
+              </div>
+              <div class="feed-item-meta">${escapeHtml(log.phone)} · ${escapeHtml(log.deviceLabel)}</div>
+              <div class="feed-item-meta">${escapeHtml(formatTimestamp(log.checkedInAt))} · ${escapeHtml(log.staffEmail)}</div>
+            </div>
+          `
+          )
+          .join('');
+      }
+
+      async function populateCameras() {
+        if (!window.Html5Qrcode || typeof window.Html5Qrcode.getCameras !== 'function') return;
+        try {
+          const cameras = await window.Html5Qrcode.getCameras();
+          const select = document.getElementById('camera-select');
+          const cur = select.value;
+          select.innerHTML = '<option value="">Default Rear Camera</option>';
+          cameras.forEach((cam, idx) => {
+            const opt = document.createElement('option');
+            opt.value = cam.id;
+            opt.textContent = cam.label || `Camera ${idx + 1}`;
+            select.appendChild(opt);
+          });
+          if (cur) select.value = cur;
+        } catch {
+          // Wait until camera permission is granted
+        }
+      }
+
+      async function startCameraScanner() {
+        if (!window.Html5Qrcode) {
+          showGlobalBanner('QR scanner library failed to load.', 'error');
+          return;
+        }
+        if (state.scanner.isRunning) return;
+
+        const startBtn = document.getElementById('start-camera-btn');
+        const stopBtn = document.getElementById('stop-camera-btn');
+        const idleEl = document.getElementById('qr-reader-idle');
+
+        try {
+          if (!state.scanner.instance) {
+            state.scanner.instance = new window.Html5Qrcode('qr-reader');
+          }
+          const camId = document.getElementById('camera-select').value;
+          const cfg = camId ? { deviceId: { exact: camId } } : { facingMode: 'environment' };
+
+          idleEl.classList.add('hidden');
+          await state.scanner.instance.start(
+            cfg,
+            { fps: 10, qrbox: { width: 240, height: 240 } },
+            onQrDecoded,
+            () => {}
+          );
+
+          state.scanner.isRunning = true;
+          startBtn.classList.add('hidden');
+          stopBtn.classList.remove('hidden');
+          await populateCameras();
+        } catch (err) {
+          idleEl.classList.remove('hidden');
+          console.error('Camera start failed:', err);
+          showGlobalBanner('Camera permission denied or unavailable. Use Scan Screenshot or Manual Token.', 'error');
+        }
+      }
+
+      async function stopCameraScanner() {
+        if (!state.scanner.instance || !state.scanner.isRunning) return;
+        try {
+          await state.scanner.instance.stop();
+        } catch (err) {
+          console.warn(err);
+        } finally {
+          state.scanner.isRunning = false;
+          document.getElementById('start-camera-btn').classList.remove('hidden');
+          document.getElementById('stop-camera-btn').classList.add('hidden');
+          document.getElementById('qr-reader-idle').classList.remove('hidden');
+        }
+      }
+
+      async function onQrDecoded(decodedText) {
+        const now = Date.now();
+        if (state.scanner.isProcessing) return;
+        if (decodedText === state.scanner.lastToken && now - state.scanner.lastScanTs < 3000) return;
+
+        state.scanner.isProcessing = true;
+        state.scanner.lastToken = decodedText;
+        state.scanner.lastScanTs = now;
+        try {
+          await performCheckIn(decodedText);
+        } finally {
+          state.scanner.isProcessing = false;
+        }
+      }
+
+      async function handleQrImageFileScan(event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file || !window.Html5Qrcode) return;
+
+        try {
+          if (state.scanner.isRunning) await stopCameraScanner();
+          if (!state.scanner.instance) state.scanner.instance = new window.Html5Qrcode('qr-reader');
+          const decoded = await state.scanner.instance.scanFile(file, false);
+          await performCheckIn(decoded);
+        } catch (err) {
+          console.error(err);
+          displayScanResult('error', 'READ FAILED', 'No QR Code Found', 'Could not read a QR code from that image.', null);
+          playFeedbackTone('error');
+        }
+      }
+
+      /* ====================================================================
+         9. ATTENDEES DIRECTORY, CSV EXPORT & STAFF ACCESS
+         ==================================================================== */
+      function getFilteredRegistrations() {
+        const search = state.filters.search.trim().toLowerCase();
+        const status = state.filters.status;
+
+        return state.registrations.filter((r) => {
+          if (status === 'checked_in' && !r.checkedIn) return false;
+          if (status === 'not_checked_in' && r.checkedIn) return false;
+          if (search) {
+            const hay = `${r.registrationId} ${r.fullName} ${r.phone} ${r.telegram}`.toLowerCase();
+            if (!hay.includes(search)) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderAttendeesTable() {
+        const all = state.registrations;
+        const checkedIn = all.filter((r) => r.checkedIn).length;
+        const remaining = Math.max(0, all.length - checkedIn);
+
+        document.getElementById('kpi-total').textContent = String(all.length);
+        document.getElementById('kpi-checkedin').textContent = String(checkedIn);
+        document.getElementById('kpi-remaining').textContent = String(remaining);
+
+        const filtered = getFilteredRegistrations();
+        document.getElementById('admin-result-count').textContent = `${filtered.length} of ${all.length} attendees`;
+
+        const tbody = document.getElementById('admin-registrations-tbody');
+        if (filtered.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="table-empty">No attendees found.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered
+          .map((reg) => {
+            const checkInHtml = reg.checkedIn
+              ? `<span class="status-tag is-checkedin">Checked In</span><span class="cell-secondary">${escapeHtml(
+                  formatTimestamp(reg.checkedInAt)
+                )}</span>`
+              : `<span class="status-tag is-neutral">Not Checked In</span>`;
+
+            const deleteArmed = state.deleteConfirmId === reg.registrationId;
+
+            return `
+              <tr>
+                <td class="cell-mono">${escapeHtml(reg.registrationId)}</td>
+                <td><strong>${escapeHtml(reg.fullName)}</strong></td>
+                <td class="cell-mono">${escapeHtml(reg.phone)}</td>
+                <td class="cell-mono">${escapeHtml(reg.telegram)}</td>
+                <td>${checkInHtml}</td>
+                <td>
+                  <div class="row-actions">
+                    <button type="button" class="btn btn-ghost btn-xs" data-action="view-qr" data-id="${escapeHtml(
+                      reg.registrationId
+                    )}">QR</button>
+                    ${
+                      reg.checkedIn
+                        ? `<button type="button" class="btn btn-secondary btn-xs" data-action="reset-checkin" data-id="${escapeHtml(
+                            reg.registrationId
+                          )}">Reset Scan</button>`
+                        : ''
+                    }
+                    <button type="button" class="btn btn-danger-outline btn-xs" data-action="delete" data-id="${escapeHtml(
+                      reg.registrationId
+                    )}">${deleteArmed ? 'Confirm Delete' : 'Delete'}</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      async function resetCheckIn(registrationId) {
+        const reg = state.registrations.find((r) => r.registrationId === registrationId);
+        if (!reg) return;
+        const now = serverTimestamp();
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'registrations', reg.registrationId), {
+          checkedIn: false,
+          checkedInAt: null,
+          checkedInByUid: null,
+          checkedInByEmail: null,
+          updatedAt: now,
+        });
+        batch.update(doc(db, 'qrTokens', reg.qrToken), {
+          checkedIn: false,
+          checkedInAt: null,
+          checkedInByUid: null,
+          checkedInByEmail: null,
+          updatedAt: now,
+        });
+        try {
+          await batch.commit();
+          showGlobalBanner(`Reset check-in for ${reg.fullName}.`, 'info');
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, `registrations/${registrationId}`);
+        }
+      }
+
+      async function deleteRegistration(registrationId) {
+        if (state.deleteConfirmId !== registrationId) {
+          state.deleteConfirmId = registrationId;
+          renderAttendeesTable();
+          return;
+        }
+        const reg = state.registrations.find((r) => r.registrationId === registrationId);
+        if (!reg) return;
+
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'registrations', reg.registrationId));
+        batch.delete(doc(db, 'registrationLocks', `phone_${reg.phoneHash}`));
+        batch.delete(doc(db, 'registrationLocks', `telegram_${reg.telegramHash}`));
+        batch.delete(doc(db, 'qrTokens', reg.qrToken));
+        try {
+          await batch.commit();
+          state.deleteConfirmId = null;
+          showGlobalBanner(`Deleted registration ${registrationId}.`, 'info');
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, `registrations/${registrationId}`);
+        }
+      }
+
+      function openQrModal(registrationId) {
+        const reg = state.registrations.find((r) => r.registrationId === registrationId);
+        if (!reg) return;
+        state.modalPass = reg;
+        renderQrToCanvas(document.getElementById('modal-qr-canvas'), reg.qrToken, 220);
+        document.getElementById('modal-attendee-meta').innerHTML = `
+          <div><strong>${escapeHtml(reg.fullName)}</strong></div>
+          <div>Phone: <span class="cell-mono">${escapeHtml(reg.phone)}</span></div>
+          <div>Telegram: <span class="cell-mono">${escapeHtml(reg.telegram)}</span></div>
+          <div>ID: <span class="cell-mono">${escapeHtml(reg.registrationId)}</span></div>
+        `;
+        document.getElementById('admin-qr-modal').classList.remove('hidden');
+      }
+
+      function exportCsv() {
+        const rows = getFilteredRegistrations();
+        if (rows.length === 0) {
+          showGlobalBanner('No attendees to export.', 'error');
+          return;
+        }
+        const headers = ['Registration ID', 'Full Name', 'Phone', 'Telegram', 'Checked In', 'Checked In At', 'Registered At'];
+        const lines = [headers.map(sanitizeCsvCell).join(',')];
+        rows.forEach((r) => {
+          lines.push(
+            [
+              r.registrationId,
+              r.fullName,
+              r.phone,
+              r.telegram,
+              r.checkedIn ? 'Yes' : 'No',
+              r.checkedInAt ? formatTimestamp(r.checkedInAt) : '',
+              formatTimestamp(r.createdAt),
+            ]
+              .map(sanitizeCsvCell)
+              .join(',')
+          );
+        });
+        const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, `eventgate-attendees-${new Date().toISOString().slice(0, 10)}.csv`);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      async function handleInviteSubmit(event) {
+        event.preventDefault();
+        hideInlineAlert('staff-invite-alert');
+        const email = document.getElementById('invite-email').value.trim().toLowerCase();
+        const role = document.getElementById('invite-role').value === 'admin' ? 'admin' : 'staff';
+        if (!isValidEmail(email)) {
+          showInlineAlert('staff-invite-alert', 'Enter a valid email address.', 'error');
+          return;
+        }
+        const btn = document.getElementById('invite-submit-btn');
+        btn.disabled = true;
+        try {
+          const inviteHash = await sha256Hex(email);
+          await setDoc(doc(db, 'staffInvites', inviteHash), {
+            inviteHash,
+            email,
+            role,
+            active: true,
+            invitedByUid: state.user.uid,
+            createdAt: serverTimestamp(),
+          });
+          const existingMember = state.staffMembers.find(
+            (m) => (m.email || '').trim().toLowerCase() === email
+          );
+          if (existingMember) {
+            await updateDoc(doc(db, 'staff', existingMember.uid), {
+              role,
+              active: true,
+              updatedAt: serverTimestamp(),
+            });
+          }
+          document.getElementById('invite-email').value = '';
+          showInlineAlert('staff-invite-alert', `Authorized ${email} (${role}).`, 'success');
+        } catch (err) {
+          reportAsyncFirestoreError(err, OperationType.WRITE, 'staffInvites', 'Unable to authorize email.');
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      function renderStaffLists() {
+        const invEl = document.getElementById('staff-invites-list');
+        const memEl = document.getElementById('staff-members-list');
+
+        invEl.innerHTML =
+          state.staffInvites.length === 0
+            ? '<p class="muted-empty">No invites yet.</p>'
+            : state.staffInvites
+                .map(
+                  (inv) => `
+                  <div class="compact-item">
+                    <div>
+                      <strong>${escapeHtml(inv.email)}</strong>
+                      <span class="cell-secondary">${escapeHtml(inv.role)} · ${inv.active ? 'Active' : 'Revoked'}</span>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-xs" data-staff-action="toggle-invite" data-hash="${escapeHtml(
+                      inv.inviteHash
+                    )}">${inv.active ? 'Revoke' : 'Restore'}</button>
+                  </div>
+                `
+                )
+                .join('');
+
+        memEl.innerHTML =
+          state.staffMembers.length === 0
+            ? '<p class="muted-empty">No additional staff signed in yet.</p>'
+            : state.staffMembers
+                .map(
+                  (m) => `
+                  <div class="compact-item">
+                    <div>
+                      <strong>${escapeHtml(m.displayName)}</strong>
+                      <span class="cell-secondary">${escapeHtml(m.email)} · ${escapeHtml(m.role)} · ${
+                        m.active ? 'Enabled' : 'Disabled'
+                      }</span>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-xs" data-staff-action="toggle-member" data-uid="${escapeHtml(
+                      m.uid
+                    )}">${m.active ? 'Disable' : 'Enable'}</button>
+                  </div>
+                `
+                )
+                .join('');
+      }
+
+      /* ====================================================================
+         10. EVENT BINDING & BOOTSTRAP
+         ==================================================================== */
+      function bindEvents() {
+        document.querySelectorAll('[data-view]').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            e.preventDefault();
+            switchView(el.dataset.view);
+          });
+        });
+
+        document.getElementById('global-banner-close').addEventListener('click', () => {
+          document.getElementById('global-banner').classList.add('hidden');
+        });
+
+        async function handleSignOut() {
+          if (state.scanner.isRunning) await stopCameraScanner();
+          state.authError = '';
+          state.showNewTabHelp = false;
+          await signOut(auth);
+        }
+
+        async function handleRefreshAccess() {
+          if (!auth.currentUser) return;
+          try {
+            await auth.currentUser.reload();
+          } catch {
+            // Proceed with current user session
+          }
+          await applyAuthenticatedUser(auth.currentUser, { fromExplicitSignIn: true });
+        }
+
+        document.getElementById('topbar-signin-btn').addEventListener('click', signInWithGoogle);
+        document.getElementById('scanner-signin-btn').addEventListener('click', signInWithGoogle);
+        document.getElementById('admin-signin-btn').addEventListener('click', signInWithGoogle);
+        document.getElementById('scanner-refresh-btn').addEventListener('click', handleRefreshAccess);
+        document.getElementById('admin-refresh-btn').addEventListener('click', handleRefreshAccess);
+        document.getElementById('topbar-signout-btn').addEventListener('click', handleSignOut);
+        document.getElementById('scanner-signout-btn').addEventListener('click', handleSignOut);
+        document.getElementById('admin-signout-btn').addEventListener('click', handleSignOut);
+
+        // Registration
+        document.getElementById('registration-form').addEventListener('submit', handleRegistrationSubmit);
+        document.getElementById('download-pass-btn').addEventListener('click', () => {
+          if (state.currentPass) downloadPassImage(state.currentPass);
+        });
+        document.getElementById('register-another-btn').addEventListener('click', () => {
+          document.getElementById('registration-pass-result').classList.add('hidden');
+          document.getElementById('registration-form-wrapper').classList.remove('hidden');
+        });
+
+        // Scanner
+        const deviceInput = document.getElementById('scanner-device-label');
+        deviceInput.value = localStorage.getItem('eventgate_device_label') || 'Gate A · Main Entrance';
+        deviceInput.addEventListener('input', (e) => {
+          localStorage.setItem('eventgate_device_label', e.target.value);
+        });
+
+        document.getElementById('scanner-sound-toggle').addEventListener('click', (e) => {
+          state.scanner.audioEnabled = !state.scanner.audioEnabled;
+          e.target.textContent = `Audio: ${state.scanner.audioEnabled ? 'On' : 'Off'}`;
+        });
+
+        document.getElementById('start-camera-btn').addEventListener('click', startCameraScanner);
+        document.getElementById('stop-camera-btn').addEventListener('click', stopCameraScanner);
+        document.getElementById('qr-file-input').addEventListener('change', handleQrImageFileScan);
+
+        document.getElementById('manual-token-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const input = document.getElementById('manual-token-input');
+          const tok = input.value.trim();
+          if (!tok) return;
+          await performCheckIn(tok);
+          input.value = '';
+        });
+
+        document.getElementById('scan-clear-btn').addEventListener('click', () => {
+          document.getElementById('scan-result-panel').classList.add('hidden');
+        });
+
+        // Attendees directory
+        document.getElementById('admin-search-input').addEventListener('input', (e) => {
+          state.filters.search = e.target.value;
+          renderAttendeesTable();
+        });
+
+        document.querySelectorAll('.seg-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            state.filters.status = btn.dataset.statusFilter;
+            renderAttendeesTable();
+          });
+        });
+
+        document.getElementById('admin-export-csv-btn').addEventListener('click', exportCsv);
+
+        document.getElementById('admin-registrations-tbody').addEventListener('click', async (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+          const regId = btn.dataset.id;
+          if (action !== 'delete') state.deleteConfirmId = null;
+          if (action === 'view-qr') openQrModal(regId);
+          else if (action === 'reset-checkin') await resetCheckIn(regId);
+          else if (action === 'delete') await deleteRegistration(regId);
+        });
+
+        // Alternative & Staff invites
+        document.getElementById('staff-invite-form').addEventListener('submit', handleInviteSubmit);
+        document.getElementById('view-attendees').addEventListener('click', async (e) => {
+          const btn = e.target.closest('button[data-staff-action]');
+          if (!btn) return;
+          if (btn.dataset.staffAction === 'toggle-invite') {
+            const inv = state.staffInvites.find((i) => i.inviteHash === btn.dataset.hash);
+            if (!inv) return;
+            const nextActive = !inv.active;
+            try {
+              await updateDoc(doc(db, 'staffInvites', inv.inviteHash), { active: nextActive });
+              const matchingMember = state.staffMembers.find(
+                (m) => (m.email || '').trim().toLowerCase() === (inv.email || '').trim().toLowerCase()
+              );
+              if (matchingMember) {
+                await updateDoc(doc(db, 'staff', matchingMember.uid), {
+                  active: nextActive,
+                  updatedAt: serverTimestamp(),
+                });
+              }
+            } catch (err) {
+              reportAsyncFirestoreError(err, OperationType.UPDATE, `staffInvites/${inv.inviteHash}`, 'Failed to update invite status.');
+            }
+          } else if (btn.dataset.staffAction === 'toggle-member') {
+            const m = state.staffMembers.find((x) => x.uid === btn.dataset.uid);
+            if (!m) return;
+            try {
+              await updateDoc(doc(db, 'staff', m.uid), { active: !m.active, updatedAt: serverTimestamp() });
+            } catch (err) {
+              reportAsyncFirestoreError(err, OperationType.UPDATE, `staff/${m.uid}`, 'Failed to update staff status.');
+            }
+          }
+        });
+
+        // Modal
+        document.getElementById('modal-close-btn').addEventListener('click', () => {
+          document.getElementById('admin-qr-modal').classList.add('hidden');
+        });
+        document.getElementById('admin-qr-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'admin-qr-modal') {
+            document.getElementById('admin-qr-modal').classList.add('hidden');
+          }
+        });
+        document.getElementById('modal-download-qr-btn').addEventListener('click', () => {
+          if (!state.modalPass || !window.QRCode) return;
+          window.QRCode.toDataURL(
+            state.modalPass.qrToken,
+            { width: 512, margin: 3, errorCorrectionLevel: 'H' },
+            (err, url) => {
+              if (!err) triggerDownload(url, `EventGate-QR-${state.modalPass.registrationId}.png`);
+            }
+          );
+        });
+      }
+
+      function init() {
+        bindEvents();
+        testConnection();
+
+        const hash = window.location.hash.replace('#', '');
+        if (['register', 'scanner', 'attendees'].includes(hash)) {
+          switchView(hash);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          applyAuthenticatedUser(user);
+        });
+      }
+
+      init();
+    </script>
+  </body>
+</html>
